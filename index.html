@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Steinzeit – Taro (Lese-Spiel)</title>
+  <link rel="stylesheet" href="shared.css">
+  <style>
+    /* ===== Layout: nur noch EIN großes Feld ===== */
+    .panelWide{min-height:520px}
+
+    /* Fortschritt oben im Hauptpanel (MINIMAL) */
+    .progressTop{
+      display:grid;
+      gap:10px;
+      margin-top:10px;
+      margin-bottom:12px;
+      padding:10px;
+      border:3px solid #111;
+      border-radius:18px;
+      box-shadow:0 10px 22px rgba(0,0,0,.08);
+      background:#fff;
+    }
+    .progressRow{
+      display:flex;
+      gap:12px;
+      flex-wrap:wrap;
+      align-items:center;
+      justify-content:space-between;
+      font-weight:1000;
+    }
+    .small{opacity:.85;font-weight:900}
+    .barOuter{
+      border:3px solid #111;
+      border-radius:999px;
+      background:#fff;
+      overflow:hidden;
+      box-shadow:0 10px 22px rgba(0,0,0,.08);
+    }
+    .barInner{
+      height:18px;
+      width:0%;
+      background:#16a34a;
+      transition:width .25s ease;
+    }
+
+    .btnRow{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:flex-start}
+    .btnRow .btn{min-width:180px;text-align:center}
+
+    .qWrap{display:grid;gap:12px}
+    .qCard{
+      border:3px solid #111;border-radius:18px;padding:14px;
+      box-shadow:0 10px 22px rgba(0,0,0,.08);
+      background:#fff;
+    }
+    .qTitle{font-weight:1000;font-size:22px;margin-bottom:10px}
+
+    /* ===== Lesetext größer ===== */
+    .textBox{
+      border:3px solid #111;border-radius:18px;padding:18px;
+      background:#fff;box-shadow:0 10px 22px rgba(0,0,0,.08);
+      line-height:1.6;
+      font-size:22px;
+      min-height:260px;
+      white-space:pre-wrap;
+    }
+
+    .optGrid{display:grid;gap:10px}
+    .optBtn{
+      border:3px solid #111;background:#fff;border-radius:14px;
+      padding:12px 14px;font-weight:1000;cursor:pointer;
+      box-shadow:0 10px 22px rgba(0,0,0,.10);
+      font-size:18px;text-align:left
+    }
+    .optBtn:active{transform:translateY(1px)}
+    .optBtn[disabled]{opacity:.55;cursor:not-allowed}
+
+    .muted{opacity:.75;font-weight:900}
+
+    @media (max-width:900px){
+      .btnRow .btn{min-width:46vw}
+      .textBox{font-size:20px; min-height:220px;}
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+
+    <div class="topbar">
+      <div class="title">🪨 Steinzeit-Spiel: Taro</div>
+      <div class="score">
+        <div class="badge">✅ Richtig: <span id="ok">0</span></div>
+        <div class="badge">❌ Falsch: <span id="bad">0</span></div>
+        <div class="badge">⭐ Punkte: <span id="pts">0</span></div>
+      </div>
+    </div>
+
+    <div class="panel panelWide">
+
+      <div class="btnRow">
+        <button class="btn btnBig" id="btnSpeak">🔊 Vorlesen</button>
+        <button class="btn btnBig" id="btnStop">⏹ Stop</button>
+        <button class="btn btnBig" id="btnNext">➡️ Weiter</button>
+        <button class="btn btnBig" id="btnReset">🔄 Reset</button>
+      </div>
+
+      <!-- MINIMAL: nur Fortschritt % + Leiste -->
+      <div class="progressTop" aria-label="Fortschritt">
+        <div class="progressRow">
+          <div class="small">📊 Fortschritt: <span id="progText">0%</span></div>
+        </div>
+        <div class="barOuter">
+          <div class="barInner" id="bar"></div>
+        </div>
+      </div>
+
+      <div class="fb" id="fb"></div>
+
+      <div class="qWrap" id="stage"></div>
+
+      <!-- ✅ Audio-Player für deine 1.mp3 ... 9.mp3 -->
+      <audio id="audio" preload="auto"></audio>
+    </div>
+
+  </div>
+
+<script>
+/* ========= Inhalt ========= */
+const SECTIONS = [
+  {
+    title: "1) Morgen: Kleidung und Kälte",
+    text:
+`Ich heiße Taro. Ich bin 13 Sommer alt. Ich lebe mit meiner Familie in der Steinzeit.
+Am Morgen ist es oft kalt. Ich ziehe Kleidung aus Tierhäuten an.
+Die Tierhäute halten mich warm. Sie schützen mich vor Wind und Regen.`,
+    questions: [
+      { id:"s1q1", q:"Wie alt ist Taro?", options:["10 Sommer","13 Sommer","16 Sommer"], a:1 },
+      { id:"s1q2", q:"Woraus besteht Taros Kleidung?", options:["Aus Tierhäuten","Aus Metall","Aus Plastik"], a:0 },
+      { id:"s1q3", q:"Wofür sind Tierhäute wichtig?", options:["Für Wärme und Schutz","Nur für Schmuck","Nur zum Kochen"], a:0 },
+    ]
+  },
+  {
+    title: "2) Werkzeuge aus Stein",
+    text:
+`Mein Vater gibt mir einen Faustkeil. Der Faustkeil ist ein spitzer Stein.
+Ich benutze ihn, um Holz zu schneiden und Fleisch zu zerteilen.
+Viele Werkzeuge bestehen aus Stein. Stein ist hart und hält lange.`,
+    questions: [
+      { id:"s2q1", q:"Wie heißt Taros Werkzeug?", options:["Faustkeil","Löffel","Computer"], a:0 },
+      { id:"s2q2", q:"Wofür nutzt Taro den Faustkeil?", options:["Zum Schreiben","Zum Schneiden und Zerteilen","Zum Schwimmen"], a:1 },
+      { id:"s2q3", q:"Warum nutzten Menschen Stein für Werkzeuge?", options:["Stein ist weich","Stein ist hart","Stein ist flüssig"], a:1 },
+    ]
+  },
+  {
+    title: "3) Jagen im Wasser",
+    text:
+`Später gehe ich mit meiner Schwester zum Fluss. Sie trägt eine Harpune.
+Die Spitze der Harpune ist aus Knochen. Damit jagen wir Fische im Wasser.
+Knochen nutzen wir auch für Schmuck und für Werkzeugspitzen.`,
+    questions: [
+      { id:"s3q1", q:"Mit wem geht Taro zum Fluss?", options:["Mit seinem Bruder","Mit seiner Schwester","Allein"], a:1 },
+      { id:"s3q2", q:"Woraus ist die Spitze der Harpune?", options:["Aus Knochen","Aus Glas","Aus Papier"], a:0 },
+      { id:"s3q3", q:"Wofür nutzten Menschen Knochen?", options:["Nur als Deko","Für Schmuck und Spitzen","Gar nicht"], a:1 },
+    ]
+  },
+  {
+    title: "4) Feuer machen",
+    text:
+`Am Mittag sammeln wir Holz. Holz ist Brennmaterial für Feuer.
+Mein Onkel schlägt einen Feuerstein gegen einen normalen Stein. Es entstehen Funken.
+Feuer gibt Wärme und Licht. Wir können Essen garen und uns schützen.`,
+    questions: [
+      { id:"s4q1", q:"Wofür sammeln die Menschen Holz?", options:["Als Brennmaterial","Als Handy","Als Farbe"], a:0 },
+      { id:"s4q2", q:"Womit machen sie Feuer?", options:["Mit einem Feuerstein","Mit Feuerstein und normalem Stein","Mit Wasser"], a:1 },
+      { id:"s4q3", q:"Wozu ist Feuer wichtig?", options:["Für Wärme und Licht","Nur zum Spielen","Nur zum Zählen"], a:0 },
+    ]
+  },
+  {
+    title: "5) Familie und Wissen",
+    text:
+`In meiner Familie helfen alle mit. Auch Kinder müssen früh bei der Arbeit helfen.
+Die Erwachsenen zeigen uns vieles. Wissen wird vor allem durch Erzählen weitergegeben.
+So lernen wir, wie man überlebt.`,
+    questions: [
+      { id:"s5q1", q:"Wer hilft in der Familie mit?", options:["Nur die Kinder","Alle","Niemand"], a:1 },
+      { id:"s5q2", q:"Wie wird Wissen weitergegeben?", options:["Durch Erzählen","Durch Internet","Durch Fernsehen"], a:0 },
+      { id:"s5q3", q:"Was lernen Kinder von Erwachsenen?", options:["Wie man überlebt","Wie man Auto fährt","Wie man Baumhäuser baut"], a:0 },
+    ]
+  },
+  {
+    title: "6) Jagd am Abend",
+    text:
+`Am Abend üben wir die Jagd. Ich habe einen Bogen und Pfeile.
+Mit Pfeil und Bogen jagen wir aus der Ferne. So bleiben wir sicher.
+Manche nutzen auch Speere. Mit einer Speerschleuder kann man Speere weiter werfen.`,
+    questions: [
+      { id:"s6q1", q:"Womit jagt Taro am Abend?", options:["Bogen und Pfeile","Harpune","Schere"], a:0 },
+      { id:"s6q2", q:"Warum ist Jagd aus der Ferne sicherer?", options:["Wegen wildem Wetter","Wegen wilden Tieren","Wegen Brot"], a:1 },
+      { id:"s6q3", q:"Wozu dient eine Speerschleuder?", options:["Speere weiter werfen","Feuer löschen","Wasser reinigen"], a:0 },
+    ]
+  },
+  {
+    title: "7) Jäger und Sammler",
+    text:
+`Wir leben als Jäger und Sammler. Wir jagen Tiere und sammeln Beeren, Nüsse und Wurzeln.
+Unser Leben hängt stark von den Jahreszeiten ab. Wir müssen gut planen.`,
+    questions: [
+      { id:"s7q1", q:"Wie nennt man diese Lebensweise?", options:["Jäger und Sammler","Bauern","Ritter"], a:0 },
+      { id:"s7q2", q:"Was sammeln sie?", options:["Beeren, Nüsse, Wurzeln","Batterien","Glasflaschen"], a:0 },
+      { id:"s7q3", q:"Wovon hängt das Leben stark ab?", options:["Von Jahreszeiten","Von Robotern","Von Straßen"], a:0 },
+    ]
+  },
+  {
+    title: "8) Nomaden und Wohnen",
+    text:
+`Wir sind Nomaden. Das heißt: Wir leben nicht an einem festen Ort.
+Wenn es zu wenig Nahrung gibt, ziehen wir weiter.
+Wir wohnen in einfachen Zelten oder Hütten aus Holz und Tierhäuten.
+Unsere Häuser kann man schnell abbauen.`,
+    questions: [
+      { id:"s8q1", q:"Was sind Nomaden?", options:["Menschen mit festem Haus","Menschen ohne festen Ort","Menschen im Schloss"], a:1 },
+      { id:"s8q2", q:"Warum ziehen Nomaden weiter?", options:["Weil Werkzeug kaputt ist","Weil Nahrung fehlt","Weil Autos fehlen"], a:1 },
+      { id:"s8q3", q:"Woraus sind Zelte/Hütten oft gemacht?", options:["Holz und Tierhäute","Metall und Glas","Plastik und Beton"], a:0 },
+    ]
+  },
+  {
+    title: "9) Überleben",
+    text:
+`Ohne Werkzeuge könnten wir nicht überleben. Stein, Holz und Knochen sind sehr wichtig.
+Sie helfen uns beim Jagen, beim Feuer machen und im Alltag.
+Die Menschen passen sich an die Natur und die Jahreszeiten an.`,
+    questions: [
+      { id:"s9q1", q:"Welche Materialien sind besonders wichtig?", options:["Stein, Holz, Knochen","Gold, Silber, Diamant","Papier, Plastik, Glas"], a:0 },
+      { id:"s9q2", q:"Wobei helfen Werkzeuge?", options:["Nur beim Schlafen","Bei Jagd, Feuer, Alltag","Nur beim Tanzen"], a:1 },
+      { id:"s9q3", q:"Woran passt man sich an?", options:["An die Natur und Jahreszeiten","An Apps","An Spielzeug"], a:0 },
+    ]
+  },
+];
+
+/* ========= UI + Spiel-Logik ========= */
+const okEl = document.getElementById("ok");
+const badEl = document.getElementById("bad");
+const ptsEl = document.getElementById("pts");
+const fbEl = document.getElementById("fb");
+const stage = document.getElementById("stage");
+
+const progText = document.getElementById("progText");
+const bar = document.getElementById("bar");
+
+const btnSpeak = document.getElementById("btnSpeak");
+const btnStop  = document.getElementById("btnStop");
+const btnNext  = document.getElementById("btnNext");
+const btnReset = document.getElementById("btnReset");
+
+const audioEl = document.getElementById("audio");
+
+let sectionIndex = 0;
+let questionIndex = 0;
+let mode = "text"; // "text" | "quiz" | "retry" | "done"
+
+let ok = 0;
+let bad = 0;
+let points = 0;
+
+let retryQueue = []; // {id,q,options,a,fromTitle}
+
+function setFB(text, kind){
+  fbEl.textContent = text || "";
+  fbEl.className = "fb" + (kind ? (" " + kind) : "");
+}
+
+function updateScore(){
+  okEl.textContent = String(ok);
+  badEl.textContent = String(bad);
+  ptsEl.textContent = String(points);
+}
+
+function progressValue(){
+  const total = SECTIONS.length + (retryQueue.length ? 1 : 0);
+  let done = Math.min(sectionIndex, SECTIONS.length);
+  if(sectionIndex >= SECTIONS.length && retryQueue.length === 0) done = total;
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  return Math.max(0, Math.min(100, pct));
+}
+
+/* ========= ✅ MP3 pro Abschnitt =========
+   Lege 1.mp3 ... 9.mp3 in denselben Ordner wie index.html
+*/
+function sectionAudioSrc(idx){
+  // idx ist 0..8 -> Datei "1.mp3".. "9.mp3"
+  return `${idx + 1}.mp3`;
+}
+
+function stopAllAudio(){
+  // MP3 stoppen
+  audioEl.pause();
+  audioEl.currentTime = 0;
+
+  // ggf. TTS stoppen (für Fragen)
+  if("speechSynthesis" in window) window.speechSynthesis.cancel();
+}
+
+function playSectionAudio(idx){
+  stopAllAudio();
+  audioEl.src = sectionAudioSrc(idx);
+  audioEl.play().then(()=>{
+    setFB("🔊 Audio läuft ...", "good");
+    setTimeout(()=>setFB(""), 900);
+  }).catch(()=>{
+    // Autoplay / fehlende Datei / Browser-Block
+    setFB("Audio konnte nicht starten ❌ (Datei da? Klick nochmal)", "bad");
+  });
+}
+
+/* ========= Render ========= */
+function render(){
+  stage.innerHTML = "";
+  updateScore();
+
+  if(mode === "done"){
+    const box = document.createElement("div");
+    box.className = "qCard";
+    box.innerHTML = `
+      <div class="qTitle">Fertig ✅</div>
+      <div class="muted">Du hast alles geschafft!</div>
+      <div class="muted" style="margin-top:10px">
+        ✅ Richtig: <b>${ok}</b> &nbsp;&nbsp; ❌ Falsch: <b>${bad}</b> &nbsp;&nbsp; ⭐ Punkte: <b>${points}</b>
+      </div>
+    `;
+    stage.appendChild(box);
+    btnNext.textContent = "✅ Fertig";
+    btnNext.disabled = true;
+
+    progText.textContent = "100%";
+    bar.style.width = "100%";
+    return;
+  }
+
+  const pct = progressValue();
+  progText.textContent = pct + "%";
+  bar.style.width = pct + "%";
+
+  if(mode === "text"){
+    btnNext.textContent = "➡️ Weiter zu Fragen";
+    btnNext.disabled = false;
+
+    const card = document.createElement("div");
+    card.className = "qCard";
+    card.innerHTML = `
+      <div class="qTitle">${SECTIONS[sectionIndex].title}</div>
+      <div class="textBox" id="currentText"></div>
+      <div class="muted" style="margin-top:10px">Erst lesen (oder Audio). Dann Fragen.</div>
+    `;
+    stage.appendChild(card);
+    card.querySelector("#currentText").textContent = SECTIONS[sectionIndex].text;
+    setFB("");
+    return;
+  }
+
+  if(mode === "quiz"){
+    btnNext.textContent = "➡️ Weiter";
+    btnNext.disabled = false;
+
+    const sec = SECTIONS[sectionIndex];
+    const qObj = sec.questions[questionIndex];
+
+    const qCard = document.createElement("div");
+    qCard.className = "qCard";
+    qCard.innerHTML = `
+      <div class="qTitle">Frage ${questionIndex+1} / ${sec.questions.length}</div>
+      <div style="font-weight:1000;font-size:20px;margin:10px 0">${qObj.q}</div>
+      <div class="optGrid" id="optGrid"></div>
+    `;
+    stage.appendChild(qCard);
+
+    const optGrid = qCard.querySelector("#optGrid");
+    qObj.options.forEach((opt, idx)=>{
+      const b = document.createElement("button");
+      b.className = "optBtn";
+      b.textContent = opt;
+      b.addEventListener("click", ()=>answerQuestion(idx));
+      optGrid.appendChild(b);
+    });
+
+    setFB("");
+    return;
+  }
+
+  if(mode === "retry"){
+    btnNext.textContent = "➡️ Weiter";
+    btnNext.disabled = false;
+
+    if(!retryQueue.length){
+      mode = "done";
+      render();
+      return;
+    }
+
+    const item = retryQueue[0];
+    const qCard = document.createElement("div");
+    qCard.className = "qCard";
+    qCard.innerHTML = `
+      <div class="qTitle">Fehler-Runde ❗</div>
+      <div class="muted">${item.q}</div>
+      <div class="optGrid" id="optGrid" style="margin-top:10px"></div>
+      <div class="muted" style="margin-top:10px">Wenn du richtig antwortest, ist die Frage weg.</div>
+    `;
+    stage.appendChild(qCard);
+
+    const optGrid = qCard.querySelector("#optGrid");
+    item.options.forEach((opt, idx)=>{
+      const b = document.createElement("button");
+      b.className = "optBtn";
+      b.textContent = opt;
+      b.addEventListener("click", ()=>answerRetry(idx));
+      optGrid.appendChild(b);
+    });
+
+    setFB("");
+    return;
+  }
+}
+
+function ensureRetryUnique(qId){
+  return retryQueue.some(x => x.id === qId);
+}
+
+function answerQuestion(choiceIdx){
+  const sec = SECTIONS[sectionIndex];
+  const qObj = sec.questions[questionIndex];
+  const right = (choiceIdx === qObj.a);
+
+  if(right){
+    ok++;
+    points += 10;
+    setFB("RICHTIG ✅ +10", "good");
+  }else{
+    bad++;
+    setFB("FALSCH ❌ (kommt später nochmal)", "bad");
+    if(!ensureRetryUnique(qObj.id)){
+      retryQueue.push({ ...qObj, fromTitle: sec.title });
+    }
+  }
+
+  updateScore();
+
+  setTimeout(()=>{
+    questionIndex++;
+    if(questionIndex >= sec.questions.length){
+      sectionIndex++;
+      questionIndex = 0;
+
+      if(sectionIndex >= SECTIONS.length){
+        mode = retryQueue.length ? "retry" : "done";
+      }else{
+        mode = "text";
+      }
+    }
+    render();
+  }, 650);
+}
+
+function answerRetry(choiceIdx){
+  if(!retryQueue.length) return;
+  const item = retryQueue[0];
+  const right = (choiceIdx === item.a);
+
+  if(right){
+    ok++;
+    points += 5;
+    setFB("RICHTIG ✅ +5 (Fehler weg)", "good");
+    retryQueue.shift();
+  }else{
+    bad++;
+    setFB("FALSCH ❌ (kommt nochmal)", "bad");
+    retryQueue.push(retryQueue.shift());
+  }
+
+  updateScore();
+
+  setTimeout(()=>{
+    if(!retryQueue.length){
+      mode = "done";
+    }
+    render();
+  }, 650);
+}
+
+/* ========= Navigation ========= */
+btnNext.addEventListener("click", ()=>{
+  if(mode === "text"){
+    mode = "quiz";
+    questionIndex = 0;
+    render();
+    return;
+  }
+  setFB("Antworte zuerst auf die Frage 🙂", "bad");
+  setTimeout(()=>setFB(""), 800);
+});
+
+/* ========= 🔊 Vorlesen: Jetzt mit MP3 pro Abschnitt ========= */
+function speakTTS(text){
+  if(!("speechSynthesis" in window)){
+    setFB("Audio geht hier nicht ❌", "bad");
+    return;
+  }
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "de-DE";
+  u.rate = 0.95;
+  u.pitch = 1.0;
+  window.speechSynthesis.speak(u);
+}
+
+btnSpeak.addEventListener("click", ()=>{
+  if(mode === "text"){
+    // ✅ Text-Audio: 1.mp3 ... 9.mp3
+    playSectionAudio(sectionIndex);
+    return;
+  }
+
+  // Optional: Fragen weiterhin per TTS vorlesen
+  if(mode === "quiz"){
+    const sec = SECTIONS[sectionIndex];
+    const qObj = sec.questions[questionIndex];
+    stopAllAudio();
+    speakTTS(qObj.q + ". " + qObj.options.join(". "));
+    setFB("🔊 Frage wird vorgelesen ...", "good");
+    setTimeout(()=>setFB(""), 900);
+    return;
+  }
+
+  if(mode === "retry"){
+    const item = retryQueue[0];
+    if(!item) return;
+    stopAllAudio();
+    speakTTS(item.q + ". " + item.options.join(". "));
+    setFB("🔊 Frage wird vorgelesen ...", "good");
+    setTimeout(()=>setFB(""), 900);
+  }
+});
+
+btnStop.addEventListener("click", ()=>{
+  stopAllAudio();
+  setFB("⏹ Stop", "");
+});
+
+/* ========= Reset ========= */
+function resetAll(){
+  stopAllAudio();
+  sectionIndex = 0;
+  questionIndex = 0;
+  mode = "text";
+  ok = 0; bad = 0; points = 0;
+  retryQueue = [];
+  btnNext.disabled = false;
+  btnNext.textContent = "➡️ Weiter";
+  setFB("");
+  render();
+}
+btnReset.addEventListener("click", resetAll);
+
+/* ========= Start ========= */
+resetAll();
+</script>
+</body>
+</html>
